@@ -1,0 +1,50 @@
+PROIECT INDIVIDUAL - Șabloane de Proiectare
+Tema: Planificator de sesiune (Study Session Planner)
+
+1. SCOP
+Aplicația îl ajută pe student să organizeze materiile din sesiune, să urmărească
+progresul și să vadă cât mai are de învățat până la fiecare examen.
+
+2. STRUCTURA ARBORESCENTĂ
+Semestru -> Materie -> Capitol -> elemente frunză:
+  - Notiță (text)
+  - Resursă (link)
+  - Imagine (schemă sau poză din curs)
+  - Sarcină de studiu (titlu, minute planificate, progres 0-100%)
+Materia are în plus data examenului și numărul de credite.
+
+3. FUNCȚIONALITĂȚI
+add     : adăugare semestru, materie, capitol și elemente frunză
+view    : afișarea listei de semestre și a arborelui unui semestru
+summary : pentru semestru, materie sau capitol:
+            - timp planificat, timp parcurs, timp rămas
+            - progres % (ponderat cu minutele planificate)
+          pentru o materie, în plus:
+            - zile până la examen
+            - minute pe zi necesare ca să termini la timp
+
+4. TEHNOLOGII
+Java, Spring Boot, Gradle, Spring Data JPA, bază de date H2 (în fișier).
+Interfață web simplă: o pagină HTML + JavaScript care apelează API-ul REST.
+
+5. REST API (propunere)
+POST /semesters                  adaugă un semestru
+POST /elements/{id}/children     adaugă un copil la un element
+GET  /semesters                  lista semestrelor
+GET  /semesters/{id}             arborele unui semestru
+GET  /elements/{id}/summary      sumarul unui nod
+
+6. ȘABLOANE DE PROIECTARE
+Composite               : arborele Semestru / Materie / Capitol / frunze
+Visitor                 : afișarea arborelui și calculul sumarului
+Command                 : operațiile add, view, summary, separate de controller
+Adapter                 : ElementRepository peste Spring Data JPA
+Simple Factory          : crearea tipului potrivit de element
+Chain of Responsibility : filtru pentru logarea cererilor HTTP
+
+7. GIT (un branch pentru fiecare funcționalitate, apoi merge în main)
+feature/project-setup   proiect Spring Boot, model, H2
+feature/add             adăugare elemente
+feature/view            vizualizare arbore
+feature/summary         sumar
+feature/web-ui          interfața web
