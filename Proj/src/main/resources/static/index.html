@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>Planificator de sesiune</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: #f4f5fb; color: #1f2333; max-width: 820px; margin: 0 auto; padding: 24px 14px; }
+  h1 { margin: 0 0 18px; color: #3b3f8f; }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 10px #0000000f; }
+  #target { margin-bottom: 8px; color: #666b85; }
+  input, select { padding: 8px; margin: 3px; border: 1px solid #ccd0e0; border-radius: 8px; font: inherit; }
+  [hidden] { display: none !important; }
+  button { padding: 6px 12px; margin: 2px 4px; border: 0; border-radius: 8px; background: #4f55c9; color: #fff; cursor: pointer; font: inherit; font-size: .9rem; }
+  button:hover { filter: brightness(1.12); }
+  button.light { background: #e8e9f8; color: #3b3f8f; }
+  #summary { white-space: pre-line; line-height: 1.7; }
+  progress { width: 100%; height: 14px; accent-color: #2e9e6b; }
+  ul { list-style: none; padding-left: 22px; margin: 4px 0; border-left: 2px solid #e4e6f2; }
+  #tree > ul { border: 0; padding: 0; }
+  li { margin: 7px 0; }
+  .badge { display: inline-block; font-size: .72rem; font-weight: 600; padding: 2px 8px; margin-right: 6px; border-radius: 20px; background: #eceef5; }
+  .SEMESTER { background: #dedffa; } .SUBJECT { background: #d6ecff; } .CHAPTER { background: #d9f3e6; } .TASK { background: #ffeccc; }
+  .details { color: #777c95; font-size: .9rem; margin: 0 6px; }
+</style>
+</head>
+<body>
+<h1>📚 Planificator de sesiune</h1>
+
+<div class="card">
+  <h2>Adaugă</h2>
+  <div id="target"></div>
+  <select id="type" onchange="showFields()"></select>
+  <input id="title" placeholder="Titlu">
+  <input id="examDate" type="date" data-for="SUBJECT" title="Data examenului">
+  <input id="credits" type="number" min="0" placeholder="Credite" data-for="SUBJECT">
+  <input id="text" placeholder="Text" data-for="NOTE">
+  <input id="url" placeholder="Adresa (URL)" data-for="LINK IMAGE">
+  <input id="plannedMinutes" type="number" min="1" placeholder="Minute" data-for="TASK">
+  <input id="progress" type="number" min="0" max="100" placeholder="Progres %" data-for="TASK">
+  <button onclick="addElement()">Adaugă</button>
+  <button class="light" onclick="select(null)">Semestru nou</button>
+</div>
+
+<div class="card">
+  <h2>Sumar</h2>
+  <progress id="bar" max="100" value="0" hidden></progress>
+  <div id="summary">Apasă „sumar” pe un element.</div>
+</div>
+
+<div class="card">
+  <h2>Arbore</h2>
+  <div id="tree"></div>
+</div>
+
+<script>
+const childTypes = {
+  ROOT: ['SEMESTER'], SEMESTER: ['SUBJECT'], SUBJECT: ['CHAPTER'],
+  CHAPTER: ['TASK', 'NOTE', 'LINK', 'IMAGE']
+};
+const names = { SEMESTER: 'Semestru', SUBJECT: 'Materie', CHAPTER: 'Capitol', TASK: 'Sarcină', NOTE: 'Notiță', LINK: 'Link', IMAGE: 'Imagine' };
+const $ = id => document.getElementById(id);
+let parent = null;
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json();
+  if (!response.ok) { alert(body.error || body.message || 'Eroare ' + response.status); throw new Error(path); }
+  return body;
+}
+
+function select(node) {
+  parent = node;
+  $('target').textContent = node ? 'Adaugi în: ' + names[node.type] + ' „' + node.title + '”'
+                                 : 'Adaugi un semestru nou';
+  $('type').replaceChildren(...childTypes[node ? node.type : 'ROOT'].map(t => new Option(names[t], t)));
+  showFields();
+}
+
+function showFields() {
+  document.querySelectorAll('[data-for]').forEach(el =>
+    el.hidden = !el.dataset.for.split(' ').includes($('type').value));
+}
+
+async function addElement() {
+  const body = { type: $('type').value, title: $('title').value };
+  document.querySelectorAll('[data-for]').forEach(el => {
+    if (!el.hidden && el.value) body[el.id] = el.value;
+  });
+  await api(parent ? '/elements/' + parent.id + '/children' : '/semesters', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  document.querySelectorAll('input').forEach(i => i.value = '');
+  loadTree();
+}
+
+async function showSummary(id) {
+  const s = await api('/elements/' + id + '/summary');
+  let text = s.title + '\nPlanificat: ' + s.plannedMinutes + ' min | Făcut: ' + s.doneMinutes
+    + ' min | Rămas: ' + s.remainingMinutes + ' min | Progres: ' + s.progressPercent + '%';
+  if (s.daysUntilExam !== undefined) text += '\nZile până la examen: ' + s.daysUntilExam;
+  if (s.minutesPerDay !== undefined) text += ' | Necesar: ' + s.minutesPerDay + ' min/zi';
+  $('summary').textContent = text;
+  $('bar').value = s.progressPercent;
+  $('bar').hidden = false;
+}
+
+function button(label, action) {
+  const b = document.createElement('button');
+  b.className = 'light';
+  b.textContent = label;
+  b.onclick = action;
+  return b;
+}
+
+// textContent (not innerHTML) so that user text is never run as HTML
+function render(node) {
+  const li = document.createElement('li');
+  const badge = document.createElement('span');
+  badge.className = 'badge ' + node.type;
+  badge.textContent = names[node.type];
+  const label = document.createElement('strong');
+  label.textContent = node.title;
+  const details = document.createElement('span');
+  details.className = 'details';
+  details.textContent = node.details || '';
+  li.append(badge, label, details);
+  if (node.children) {
+    li.append(button('+ copil', () => select(node)), button('sumar', () => showSummary(node.id)));
+    const ul = document.createElement('ul');
+    ul.append(...node.children.map(render));
+    li.append(ul);
+  }
+  return li;
+}
+
+async function loadTree() {
+  const semesters = await api('/semesters');
+  const trees = await Promise.all(semesters.map(s => api('/semesters/' + s.id)));
+  const ul = document.createElement('ul');
+  ul.append(...trees.map(render));
+  $('tree').replaceChildren(trees.length ? ul : 'Nimic încă. Adaugă primul semestru.');
+}
+
+select(null);
+loadTree();
+</script>
+</body>
+</html>
